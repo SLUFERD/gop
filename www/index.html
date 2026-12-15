@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Guerra do Paraguai - Estratégia</title>
+<style>
+  :root{
+    --bg:#1b1711;
+    --panel:#2a2319;
+    --panel2:#352c1e;
+    --border:#5a4a30;
+    --gold:#c9a24b;
+    --text:#ece2c9;
+    --muted:#a8977a;
+    --paraguai:#8a1f1f;
+    --paraguai-l:#b53636;
+    --alianca:#1f4a7a;
+    --alianca-l:#3a6ea8;
+    --neutral:#4a4438;
+    --ok:#3f7a3a;
+    --danger:#a83a2c;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--bg); color:var(--text);
+    font-family:'Georgia','Times New Roman',serif;
+    overflow:hidden;
+    user-select:none;
+  }
+  #app{
+    display:flex; flex-direction:column; height:100vh; height:100dvh;
+  }
+  header{
+    background:linear-gradient(180deg,#241e15,#1b1711);
+    border-bottom:2px solid var(--border);
+    padding:8px 10px env(safe-area-inset-top,0) 10px;
+    padding-top:calc(8px + env(safe-area-inset-top,0px));
+    display:flex; align-items:center; justify-content:space-between;
+    flex-shrink:0;
+  }
+  header h1{
+    font-size:15px; margin:0; letter-spacing:0.5px; color:var(--gold);
+    text-shadow:0 1px 2px #000;
+  }
+  #turnBadge{
+    font-size:12px; padding:4px 10px; border-radius:3px; font-weight:bold;
+    border:1px solid var(--border);
+  }
+  #turnBadge.paraguai{background:var(--paraguai); color:#fff;}
+  #turnBadge.alianca{background:var(--alianca); color:#fff;}
+
+  #resBar{
+    display:flex; gap:14px; padding:6px 10px; background:var(--panel);
+    border-bottom:1px solid var(--border); font-size:12px; flex-shrink:0;
+    overflow-x:auto; white-space:nowrap;
+  }
+  #resBar span b{color:var(--gold);}
+
+  #mapWrap{
+    flex:1; position:relative; overflow:hidden; background:#0e2a3a;
+    touch-action:none;
+  }
+  #mapSvgContainer{
+    width:100%; height:100%;
+  }
+  svg{width:100%; height:100%; display:block;}
+
+  .province{
+    stroke:#1a1410; stroke-width:1.4; cursor:pointer;
+    transition:filter .15s;
+  }
+  .province:active{ filter:brightness(1.15); }
+  .province.selected{ stroke:#fff5d6; stroke-width:3; }
+  .province.reachable{ filter:brightness(1.25); }
+  .capital-star{ pointer-events:none; }
+  .prov-label{
+    font-size:9px; fill:#f3e9d2; pointer-events:none; font-family:Georgia,serif;
+    text-shadow:0 1px 1px #000;
+    text-anchor:middle;
+  }
+  .prov-units{
+    font-size:10px; fill:#fff; pointer-events:none; font-weight:bold; text-anchor:middle;
+  }
+  .river{ fill:none; stroke:#3b7ea3; stroke-width:5; opacity:.55; }
+
+  #bottomPanel{
+    flex-shrink:0; background:var(--panel); border-top:2px solid var(--border);
+    padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px)) 10px;
+    max-height:46vh; overflow-y:auto;
+  }
+  #provInfo{
+    display:flex; justify-content:space-between; align-items:flex-start;
+    margin-bottom:8px;
+  }
+  #provInfo h2{ font-size:15px; margin:0 0 2px 0; color:var(--gold);}
+  #provInfo .sub{ font-size:11px; color:var(--muted); }
+  .unitRow{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--panel2); border:1px solid var(--border); border-radius:4px;
+    padding:6px 8px; margin-bottom:5px; font-size:12px;
+  }
+  .unitRow .cnt{ font-weight:bold; color:var(--gold); min-width:18px; display:inline-block; text-align:center;}
+  .stepper{ display:flex; gap:4px; align-items:center;}
+  .stepBtn{
+    width:26px; height:26px; border-radius:4px; border:1px solid var(--border);
+    background:var(--panel); color:var(--text); font-size:15px; line-height:1;
+  }
+  .stepBtn:active{ background:var(--border); }
+
+  .actionBtns{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;}
+  .btn{
+    flex:1; min-width:100px; padding:10px 8px; border-radius:5px; border:1px solid var(--border);
+    background:var(--panel2); color:var(--text); font-size:12.5px; font-weight:bold;
+    text-align:center; font-family:inherit;
+  }
+  .btn:active{ background:var(--border); }
+  .btn.primary{ background:var(--gold); color:#2a2010; border-color:#8a6d2a;}
+  .btn.danger{ background:var(--danger); color:#fff; border-color:#6b2419;}
+  .btn.wide{ flex-basis:100%; }
+  .btn:disabled{ opacity:.35; }
+
+  #endTurnBar{
+    display:flex; padding:8px 10px; gap:8px; background:var(--panel2);
+    border-top:1px solid var(--border); flex-shrink:0;
+    padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));
+  }
+
+  #msgToast{
+    position:absolute; top:10px; left:50%; transform:translateX(-50%);
+    background:rgba(20,16,10,.95); color:var(--gold); padding:8px 16px;
+    border-radius:20px; font-size:12.5px; border:1px solid var(--border);
+    opacity:0; pointer-events:none; transition:opacity .25s; z-index:50;
+    max-width:88%; text-align:center;
+  }
+  #msgToast.show{ opacity:1; }
+
+  #startScreen, #endScreen{
+    position:fixed; inset:0; background:linear-gradient(180deg,#1b1711,#0e0b07);
+    z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:30px 20px; text-align:center;
+  }
+  #startScreen h1{ color:var(--gold); font-size:24px; margin-bottom:6px; }
+  #startScreen p{ color:var(--muted); font-size:13px; max-width:320px; line-height:1.5;}
+  #startScreen .flags{ display:flex; gap:20px; margin:18px 0; }
+  #startScreen .flagBox{ text-align:center; font-size:11px; color:var(--text);}
+  #startScreen .flagChip{ width:52px; height:36px; border-radius:4px; margin:0 auto 4px; border:1px solid var(--border);}
+  .chipP{ background:var(--paraguai); }
+  .chipA{ background:var(--alianca); }
+  #hidden-helper{ display:none; }
+
+  #legend{
+    display:flex; gap:10px; font-size:10px; color:var(--muted); margin-top:6px; flex-wrap:wrap; justify-content:center;
+  }
+  .legDot{ width:9px; height:9px; display:inline-block; border-radius:2px; margin-right:3px; vertical-align:middle;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>⚔ Guerra do Paraguai</h1>
+    <div id="turnBadge" class="paraguai">PARAGUAI</div>
+  </header>
+
+  <div id="resBar"></div>
+
+  <div id="mapWrap">
+    <div id="mapSvgContainer"></div>
+    <div id="msgToast"></div>
+  </div>
+
+  <div id="bottomPanel">
+    <div id="provInfo">
+      <div>
+        <h2 id="provName">Selecione uma província</h2>
+        <div class="sub" id="provSub">Toque num território seu para ver detalhes</div>
+      </div>
+    </div>
+    <div id="unitList"></div>
+    <div class="actionBtns" id="actionBtns"></div>
+  </div>
+
+  <div id="endTurnBar">
+    <button class="btn" id="btnCancel">Cancelar seleção</button>
+    <button class="btn primary wide" id="btnEndTurn">Passar turno ➜</button>
+  </div>
+</div>
+
+<div id="startScreen">
+  <h1>Guerra do Paraguai</h1>
+  <p>1864–1870 · Jogo de estratégia por turnos, de autoria original, inspirado em jogos de conquista por turnos.<br><br>
+  Dois jogadores revezam o mesmo aparelho. Controle o Paraguai ou a Tríplice Aliança (Brasil, Argentina e Uruguai), mova tropas, ataque províncias vizinhas e conquiste as capitais inimigas.</p>
+  <div class="flags">
+    <div class="flagBox"><div class="flagChip chipP"></div>Paraguai</div>
+    <div class="flagBox"><div class="flagChip chipA"></div>Tríplice Aliança</div>
+  </div>
+  <button class="btn primary" style="max-width:220px;padding:14px 20px;font-size:14px;" id="btnStart">Começar campanha</button>
+  <div id="legend">
+    <span><span class="legDot" style="background:var(--paraguai)"></span>Paraguai</span>
+    <span><span class="legDot" style="background:var(--alianca)"></span>Aliança</span>
+    <span><span class="legDot" style="background:var(--neutral)"></span>Neutro</span>
+  </div>
+</div>
+
+<div id="endScreen" style="display:none;">
+  <h1 id="endTitle">Fim da guerra</h1>
+  <p id="endText"></p>
+  <button class="btn primary" style="max-width:220px;padding:14px 20px;font-size:14px;" id="btnRestart">Jogar novamente</button>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ========================================================================
+   GUERRA DO PARAGUAI — jogo de estratégia por turnos original.
+   Mapa, nomes de território, mecânica de jogo e código são criação própria;
+   apenas o tema histórico (Guerra do Paraguai / Guerra da Tríplice Aliança,
+   1864-1870) é real. Nenhum asset de terceiros é usado.
+   ======================================================================== */
+
+// ---------- DADOS DO MAPA ----------
+// Posições aproximadas (não geograficamente exatas) só para dar a sensação
+// de "mapa de guerra" como em jogos de conquista por turnos.
+const PROVINCES = [
+  // Paraguai
+  {id:'assuncao',    name:'Assunção',        owner:'paraguai', capitalOf:'paraguai', x:150, y:260, pts:"110,230 190,220 210,270 180,310 120,305", neighbors:['concepcion','villarica','humaita']},
+  {id:'concepcion',  name:'Concepción',      owner:'paraguai', x:170, y:150, pts:"120,110 210,100 230,150 200,190 140,195", neighbors:['assuncao','matogrosso','humaita']},
+  {id:'villarica',   name:'Villa Rica',      owner:'paraguai', x:260, y:280, pts:"210,250 290,245 310,300 260,330 215,310", neighbors:['assuncao','encarnacion']},
+  {id:'humaita',     name:'Humaitá',         owner:'paraguai', capitalOf:null, x:130, y:360, pts:"90,330 170,325 180,375 130,400 85,380", neighbors:['assuncao','concepcion','corrientes','formosa']},
+  {id:'encarnacion',  name:'Encarnación',     owner:'paraguai', x:290, y:390, pts:"250,360 330,355 345,400 300,430 255,415", neighbors:['villarica','corrientes','misiones']},
+
+  // Argentina (parte da Aliança)
+  {id:'formosa',     name:'Formosa',         owner:'alianca', x:60, y:400, pts:"20,375 95,370 105,415 60,445 15,425", neighbors:['humaita','corrientes']},
+  {id:'corrientes',  name:'Corrientes',      owner:'alianca', x:160, y:460, pts:"110,430 200,425 215,470 165,505 115,490", neighbors:['humaita','formosa','encarnacion','misiones','entrerios']},
+  {id:'misiones',    name:'Misiones',        owner:'alianca', x:300, y:470, pts:"260,440 345,435 360,480 310,510 265,495", neighbors:['encarnacion','corrientes','riograndesul']},
+  {id:'entrerios',   name:'Entre Ríos',      owner:'alianca', capitalOf:'alianca_ar', x:150, y:560, pts:"100,530 195,525 210,570 160,605 105,590", neighbors:['corrientes','buenosaires']},
+  {id:'buenosaires', name:'Buenos Aires',    owner:'alianca', x:90, y:650, pts:"40,615 140,610 155,660 100,695 45,680", neighbors:['entrerios']},
+
+  // Brasil (parte da Aliança)
+  {id:'matogrosso',  name:'Mato Grosso',     owner:'alianca', x:220, y:40,  pts:"170,10 270,5 290,45 240,75 180,65", neighbors:['concepcion','riograndesul']},
+  {id:'riograndesul',name:'Rio Grande do Sul', owner:'alianca', capitalOf:'alianca_br', x:340, y:300, pts:"295,260 395,250 420,305 380,350 320,345 300,300", neighbors:['misiones','matogrosso','uruguaiana']},
+  {id:'uruguaiana',  name:'Uruguaiana',      owner:'alianca', x:400, y:420, pts:"360,390 440,385 455,430 410,465 365,450", neighbors:['riograndesul','montevideo']},
+
+  // Uruguai (parte da Aliança)
+  {id:'montevideo',  name:'Montevidéu',      owner:'alianca', capitalOf:'alianca_uy', x:250, y:620, pts:"205,590 290,585 310,630 265,665 215,650", neighbors:['uruguaiana','entrerios']},
+];
+
+const PROV_MAP = {};
+PROVINCES.forEach(p=>PROV_MAP[p.id]=p);
+
+// Unidades iniciais por província (equilíbrio simples, não histórico)
+const START_UNITS = {
+  assuncao:    {inf:6, cav:2, art:2, nav:1},
+  concepcion:  {inf:3, cav:2, art:1, nav:0},
+  villarica:   {inf:3, cav:1, art:1, nav:0},
+  humaita:     {inf:5, cav:1, art:3, nav:2},
+  encarnacion: {inf:2, cav:1, art:1, nav:0},
+
+  formosa:     {inf:2, cav:1, art:0, nav:0},
+  corrientes:  {inf:4, cav:2, art:1, nav:1},
+  misiones:    {inf:2, cav:1, art:0, nav:0},
+  entrerios:   {inf:3, cav:2, art:1, nav:0},
+  buenosaires: {inf:4, cav:2, art:2, nav:1},
+
+  matogrosso:    {inf:2, cav:1, art:0, nav:0},
+  riograndesul:  {inf:5, cav:3, art:2, nav:1},
+  uruguaiana:    {inf:3, cav:1, art:1, nav:0},
+  montevideo:    {inf:4, cav:2, art:2, nav:2},
+};
+
+const UNIT_INFO = {
+  inf:{label:'Infantaria', icon:'🪖', atk:1, def:1, cost:8},
+  cav:{label:'Cavalaria',  icon:'🐎', atk:2, def:1, cost:14},
+  art:{label:'Artilharia', icon:'🎯', atk:3, def:2, cost:20},
+  nav:{label:'Canhoneira (rio)', icon:'🚢', atk:2, def:2, cost:24},
+};
+
+const SIDE_INFO = {
+  paraguai:{ label:'PARAGUAI', color:'paraguai' },
+  alianca:{ label:'TRÍPLICE ALIANÇA', color:'alianca' },
+};
+
+// provincias navais (acesso ao rio) -> só nessas dá pra usar/mover canhoneiras
+const RIVER_PROVS = new Set(['humaita','assuncao','corrientes','formosa','buenosaires','montevideo','uruguaiana']);
+const RIVER_PATH = "M70,420 C120,380 110,320 150,280 C190,240 170,180 190,120";
+
+// ---------- ESTADO ----------
+let state = null;
+
+function freshState(){
+  const provinces = {};
+  PROVINCES.forEach(p=>{
+    provinces[p.id] = {
+      id:p.id, owner:p.owner,
+      units: Object.assign({}, START_UNITS[p.id])
+    };
+  });
+  return {
+    turn: 1,
+    current: 'paraguai',
+    provinces,
+    gold: {paraguai:60, alianca:60},
+    selected: null,
+    moveMode: false, // 'move' | 'attack' | null
+    recruitDraft: null,
+    log: [],
+  };
+}
+
+function ownerGold(side){
+  let g = 0;
+  PROVINCES.forEach(p=>{ if(state.provinces[p.id].owner===side) g += 5; });
+  return g;
+}
+
+function totalStrength(units, mode){
+  // mode: 'atk' ou 'def'
+  let s = 0;
+  for(const k in units){
+    if(!UNIT_INFO[k]) continue;
+    s += units[k]*UNIT_INFO[k][mode];
+  }
+  return s;
+}
+
+function unitCount(units){
+  return (units.inf||0)+(units.cav||0)+(units.art||0)+(units.nav||0);
+}
+
+// ---------- UI refs ----------
+const svgContainer = document.getElementById('mapSvgContainer');
+const resBar = document.getElementById('resBar');
+const turnBadge = document.getElementById('turnBadge');
+const provName = document.getElementById('provName');
+const provSub = document.getElementById('provSub');
+const unitList = document.getElementById('unitList');
+const actionBtns = document.getElementById('actionBtns');
+const msgToast = document.getElementById('msgToast');
+const btnEndTurn = document.getElementById('btnEndTurn');
+const btnCancel = document.getElementById('btnCancel');
+
+function toast(msg, ms){
+  msgToast.textContent = msg;
+  msgToast.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>msgToast.classList.remove('show'), ms||1600);
+}
+
+// ---------- RENDER MAPA ----------
+function buildSvg(){
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS,'svg');
+  svg.setAttribute('viewBox','0 0 480 720');
+  svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+
+  // rio estilizado
+  const river = document.createElementNS(svgNS,'path');
+  river.setAttribute('d', RIVER_PATH);
+  river.setAttribute('class','river');
+  svg.appendChild(river);
+
+  PROVINCES.forEach(p=>{
+    const poly = document.createElementNS(svgNS,'polygon');
+    poly.setAttribute('points', p.pts);
+    poly.setAttribute('class','province');
+    poly.setAttribute('data-id', p.id);
+    poly.addEventListener('click', ()=>onProvinceClick(p.id));
+    svg.appendChild(poly);
+
+    if(p.capitalOf){
+      const star = document.createElementNS(svgNS,'text');
+      star.setAttribute('x', p.x);
+      star.setAttribute('y', p.y - 14);
+      star.setAttribute('class','capital-star');
+      star.setAttribute('text-anchor','middle');
+      star.setAttribute('font-size','11');
+      star.textContent = '★';
+      svg.appendChild(star);
+    }
+
+    const label = document.createElementNS(svgNS,'text');
+    label.setAttribute('x', p.x);
+    label.setAttribute('y', p.y - 1);
+    label.setAttribute('class','prov-label');
+    label.textContent = p.name;
+    svg.appendChild(label);
+
+    const unitsTxt = document.createElementNS(svgNS,'text');
+    unitsTxt.setAttribute('x', p.x);
+    unitsTxt.setAttribute('y', p.y + 14);
+    unitsTxt.setAttribute('class','prov-units');
+    unitsTxt.setAttribute('id', 'units-'+p.id);
+    svg.appendChild(unitsTxt);
+  });
+
+  svgContainer.innerHTML = '';
+  svgContainer.appendChild(svg);
+}
+
+function colorForOwner(owner){
+  if(owner==='paraguai') return 'var(--paraguai)';
+  if(owner==='alianca') return 'var(--alianca)';
+  return 'var(--neutral)';
+}
+
+function refreshMap(){
+  PROVINCES.forEach(p=>{
+    const st = state.provinces[p.id];
+    const poly = svgContainer.querySelector('polygon[data-id="'+p.id+'"]');
+    poly.style.fill = colorForOwner(st.owner);
+    poly.classList.toggle('selected', state.selected===p.id);
+    const reachable = isReachable(p.id);
+    poly.classList.toggle('reachable', reachable);
+    const unitsTxt = document.getElementById('units-'+p.id);
+    const n = unitCount(st.units);
+    unitsTxt.textContent = n>0 ? n : '';
+  });
+}
+
+function isReachable(id){
+  if(!state.selected || !state.moveMode) return false;
+  const sel = PROV_MAP[state.selected];
+  return sel.neighbors.includes(id);
+}
+
+// ---------- RESOURCE BAR ----------
+function refreshResBar(){
+  const g = state.gold;
+  resBar.innerHTML =
+    '<span>⚜ Paraguai: <b>'+g.paraguai+'</b></span>'+
+    '<span>⚜ Aliança: <b>'+g.alianca+'</b></span>'+
+    '<span>Turno: <b>'+state.turn+'</b></span>';
+}
+
+// ---------- TURN BADGE ----------
+function refreshTurnBadge(){
+  const s = SIDE_INFO[state.current];
+  turnBadge.textContent = s.label;
+  turnBadge.className = s.color;
+}
+
+// ---------- PAINEL INFERIOR ----------
+function onProvinceClick(id){
+  const st = state.provinces[id];
+
+  if(state.moveMode && state.selected && isReachable(id)){
+    doMoveOrAttack(state.selected, id);
+    return;
+  }
+
+  if(st.owner !== state.current){
+    // info só-leitura de território inimigo
+    state.selected = id;
+    state.moveMode = false;
+    renderPanel(id, false);
+    refreshMap();
+    return;
+  }
+
+  state.selected = id;
+  state.moveMode = false;
+  renderPanel(id, true);
+  refreshMap();
+}
+
+function renderPanel(id, mine){
+  const p = PROV_MAP[id];
+  const st = state.provinces[id];
+  provName.textContent = p.name + (p.capitalOf ? ' ★ (capital)' : '');
+  provSub.textContent = mine ? 'Seu território' : 'Território de ' + (st.owner==='paraguai'?'Paraguai':'Aliança');
+
+  unitList.innerHTML = '';
+  ['inf','cav','art','nav'].forEach(k=>{
+    if(k==='nav' && !RIVER_PROVS.has(id) && st.units[k]===0) return;
+    const info = UNIT_INFO[k];
+    const row = document.createElement('div');
+    row.className = 'unitRow';
+    row.innerHTML = '<span>'+info.icon+' '+info.label+'</span><span class="cnt">'+(st.units[k]||0)+'</span>';
+    unitList.appendChild(row);
+  });
+
+  actionBtns.innerHTML = '';
+  if(mine){
+    const moveBtn = document.createElement('button');
+    moveBtn.className = 'btn';
+    moveBtn.textContent = '➜ Mover / Atacar';
+    moveBtn.onclick = ()=>{
+      if(unitCount(st.units)===0){ toast('Sem tropas para mover.'); return; }
+      state.moveMode = true;
+      refreshMap();
+      toast('Toque numa província vizinha destacada.');
+    };
+    actionBtns.appendChild(moveBtn);
+
+    const recruitBtn = document.createElement('button');
+    recruitBtn.className = 'btn primary';
+    recruitBtn.textContent = '＋ Recrutar';
+    recruitBtn.onclick = ()=>openRecruit(id);
+    actionBtns.appendChild(recruitBtn);
+  }
+}
+
+// ---------- RECRUTAMENTO ----------
+function openRecruit(id){
+  const st = state.provinces[id];
+  provSub.textContent = 'Recrutando em ' + PROV_MAP[id].name + ' — ouro disponível: ' + state.gold[state.current];
+  unitList.innerHTML = '';
+  const draft = {inf:0,cav:0,art:0,nav:0};
+
+  ['inf','cav','art','nav'].forEach(k=>{
+    if(k==='nav' && !RIVER_PROVS.has(id)) return;
+    const info = UNIT_INFO[k];
+    const row = document.createElement('div');
+    row.className = 'unitRow';
+    row.innerHTML =
+      '<span>'+info.icon+' '+info.label+' <span class="sub" style="color:var(--muted)">('+info.cost+' ouro)</span></span>'+
+      '<span class="stepper">'+
+        '<button class="stepBtn" data-k="'+k+'" data-d="-1">−</button>'+
+        '<span class="cnt" id="draft-'+k+'">0</span>'+
+        '<button class="stepBtn" data-k="'+k+'" data-d="1">+</button>'+
+      '</span>';
+    unitList.appendChild(row);
+  });
+
+  unitList.querySelectorAll('.stepBtn').forEach(btn=>{
+    btn.onclick = ()=>{
+      const k = btn.getAttribute('data-k');
+      const d = parseInt(btn.getAttribute('data-d'));
+      const cost = UNIT_INFO[k].cost;
+      const nextVal = draft[k] + d;
+      if(nextVal < 0) return;
+      const totalCost = costOfDraft(draft) - draft[k]*cost + nextVal*cost;
+      if(d>0 && totalCost > state.gold[state.current]){ toast('Ouro insuficiente.'); return; }
+      draft[k] = nextVal;
+      document.getElementById('draft-'+k).textContent = draft[k];
+      refreshRecruitFooter();
+    };
+  });
+
+  function costOfDraft(d){
+    let c=0; for(const k in d) c += d[k]*UNIT_INFO[k].cost; return c;
+  }
+
+  function refreshRecruitFooter(){
+    actionBtns.innerHTML = '';
+    const cost = costOfDraft(draft);
+    const confirmBtn = document.createElement('button');
+    confirmBtn.className = 'btn primary wide';
+    confirmBtn.textContent = 'Confirmar recrutamento ('+cost+' ouro)';
+    confirmBtn.disabled = cost===0;
+    confirmBtn.onclick = ()=>{
+      for(const k in draft) st.units[k] = (st.units[k]||0) + draft[k];
+      state.gold[state.current] -= cost;
+      toast('Tropas recrutadas em ' + PROV_MAP[id].name + '.');
+      renderPanel(id, true);
+      refreshMap();
+      refreshResBar();
+    };
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'btn';
+    cancelBtn.textContent = 'Voltar';
+    cancelBtn.onclick = ()=>renderPanel(id, true);
+    actionBtns.appendChild(cancelBtn);
+    actionBtns.appendChild(confirmBtn);
+  }
+  refreshRecruitFooter();
+}
+
+// ---------- MOVIMENTO / ATAQUE ----------
+function doMoveOrAttack(fromId, toId){
+  const fromSt = state.provinces[fromId];
+  const toSt = state.provinces[toId];
+  state.moveMode = false;
+
+  if(toSt.owner === state.current){
+    // mover tropas (transferência total simplificada: metade das tropas)
+    moveUnits(fromSt, toSt, 0.5);
+    toast('Tropas reforçaram ' + PROV_MAP[toId].name + '.');
+    state.selected = toId;
+    renderPanel(toId, true);
+    refreshMap();
+    return;
+  }
+
+  // ataque
+  const navOk = RIVER_PROVS.has(fromId) && RIVER_PROVS.has(toId);
+  const atkUnits = Object.assign({}, fromSt.units);
+  if(!navOk) atkUnits.nav = 0; // canhoneiras só atacam por rota fluvial
+
+  const atkPower = totalStrength(atkUnits,'atk') * (0.85 + Math.random()*0.3);
+  const defPower = totalStrength(toSt.units,'def') * (0.85 + Math.random()*0.3) + 3; // +3 bônus defensivo de território
+
+  if(atkPower > defPower){
+    const ratio = defPower/Math.max(atkPower,1);
+    for(const k in fromSt.units) fromSt.units[k] = Math.floor(fromSt.units[k]*ratio);
+    toSt.units = fromSt.units;
+    for(const k in UNIT_INFO) fromSt.units[k]=0;
+    toSt.owner = state.current;
+    toast('Vitória! ' + PROV_MAP[toId].name + ' foi conquistada.', 2200);
+    checkVictory();
+  } else {
+    const ratio = atkPower/Math.max(defPower,1);
+    for(const k in fromSt.units) fromSt.units[k] = Math.max(0,Math.floor(fromSt.units[k]*(1-ratio*0.6)));
+    for(const k in toSt.units) toSt.units[k] = Math.max(0,Math.floor(toSt.units[k]*(0.6+ratio*0.2)));
+    toast('Ataque repelido em ' + PROV_MAP[toId].name + '.', 2200);
+  }
+
+  state.selected = fromId;
+  renderPanel(fromId, true);
+  refreshMap();
+}
+
+function moveUnits(fromSt, toSt, frac){
+  for(const k in fromSt.units){
+    const move = Math.floor(fromSt.units[k]*frac);
+    fromSt.units[k] -= move;
+    toSt.units[k] = (toSt.units[k]||0) + move;
+  }
+}
+
+// ---------- VITÓRIA ----------
+function checkVictory(){
+  const capitals = PROVINCES.filter(p=>p.capitalOf);
+  const paraguaiCapsLost = capitals.filter(p=>p.capitalOf==='paraguai' && state.provinces[p.id].owner!=='paraguai');
+  const aliancaCaps = capitals.filter(p=>p.capitalOf && p.capitalOf.startsWith('alianca'));
+  const aliancaCapsLost = aliancaCaps.filter(p=>state.provinces[p.id].owner!=='alianca');
+
+  if(paraguaiCapsLost.length>0){
+    endGame('alianca', 'Assunção caiu! A Tríplice Aliança venceu a guerra.');
+  } else if(aliancaCapsLost.length === aliancaCaps.length){
+    endGame('paraguai', 'O Paraguai tomou todas as capitais inimigas e venceu a guerra!');
+  }
+}
+
+function endGame(winner, text){
+  document.getElementById('endTitle').textContent = winner==='paraguai' ? 'Vitória do Paraguai' : 'Vitória da Tríplice Aliança';
+  document.getElementById('endText').textContent = text;
+  document.getElementById('endScreen').style.display = 'flex';
+}
+
+// ---------- TURNO ----------
+btnEndTurn.onclick = ()=>{
+  state.current = state.current==='paraguai' ? 'alianca' : 'paraguai';
+  if(state.current==='paraguai') state.turn++;
+  state.gold.paraguai += ownerGold('paraguai');
+  state.gold.alianca += ownerGold('alianca');
+  state.selected = null;
+  state.moveMode = false;
+  provName.textContent = 'Selecione uma província';
+  provSub.textContent = 'Vez de ' + SIDE_INFO[state.current].label;
+  unitList.innerHTML = '';
+  actionBtns.innerHTML = '';
+  refreshTurnBadge();
+  refreshResBar();
+  refreshMap();
+  toast('Vez de ' + SIDE_INFO[state.current].label, 1400);
+};
+
+btnCancel.onclick = ()=>{
+  state.moveMode = false;
+  state.selected = null;
+  provName.textContent = 'Selecione uma província';
+  provSub.textContent = '';
+  unitList.innerHTML = '';
+  actionBtns.innerHTML = '';
+  refreshMap();
+};
+
+// ---------- START / RESTART ----------
+function startGame(){
+  state = freshState();
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('endScreen').style.display = 'none';
+  buildSvg();
+  refreshMap();
+  refreshResBar();
+  refreshTurnBadge();
+}
+
+document.getElementById('btnStart').onclick = startGame;
+document.getElementById('btnRestart').onclick = startGame;
+
+})();
+</script>
+</body>
+</html>

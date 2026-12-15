@@ -1,4 +1,4 @@
-package com.guerra.paraguai;
+package com.sluferd.guerraparaguai;
 
 import com.getcapacitor.BridgeActivity;
 
